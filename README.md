@@ -439,8 +439,10 @@ python -m unittest discover -s tests -v
 These checks validate XML/SVG syntax, the Wazuh 4.14 auth-option allowlist,
 custom rule ID range and references, required custom integration files, and
 workflow graph references. Unit tests also verify that the custom Shuffle
-integration forwards the original alert JSON. They do not execute Wazuh,
-import the workflow into Shuffle, or verify a live alert or containment.
+integration forwards the original alert JSON and check the required Wazuh
+webhook fields against a synthetic fixture, workflow expressions, and the
+documented payload contract. They do not execute Wazuh, import the workflow
+into Shuffle, or verify a live alert or containment.
 
 ---
 
