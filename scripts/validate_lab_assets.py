@@ -34,6 +34,59 @@ SVG_FILES = (
     "threat-response-loop.svg",
     "terminal-simulation.svg",
 )
+WEBHOOK_REQUIRED_FIELDS = ("rule.id", "agent.id", "data.srcip")
+
+
+def get_nested_value(payload: dict, dotted_path: str):
+    """Return a nested alert value, raising an actionable contract error."""
+    value = payload
+    for segment in dotted_path.split("."):
+        if not isinstance(value, dict) or segment not in value:
+            raise ValueError(
+                f"webhook alert is missing required field {dotted_path!r}"
+            )
+        value = value[segment]
+    return value
+
+
+def validate_webhook_contract(root: Path = ROOT) -> int:
+    """Check required alert fields against the fixture, workflow, and docs."""
+    fixture_path = root / "tests" / "fixtures" / "wazuh_alert.json"
+    workflow_path = root / "configs" / "shuffle" / "soc_automated_response_workflow.json"
+    docs_path = root / "docs" / "SOAR_PLAYBOOKS.md"
+    try:
+        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+        workflow = json.loads(workflow_path.read_text(encoding="utf-8"))
+        docs = docs_path.read_text(encoding="utf-8")
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot load webhook contract inputs: {exc}") from exc
+
+    for dotted_path in WEBHOOK_REQUIRED_FIELDS:
+        get_nested_value(fixture, dotted_path)
+
+    workflow_text = json.dumps(workflow)
+    for dotted_path in WEBHOOK_REQUIRED_FIELDS:
+        if f"$action_parse_alert.{dotted_path}" not in workflow_text:
+            raise ValueError(
+                f"Shuffle workflow does not consume required alert field {dotted_path!r}"
+            )
+
+    marker = "## 2. Inbound Webhook Payload Schema"
+    section = docs.split(marker, maxsplit=1)
+    if len(section) != 2:
+        raise ValueError("SOAR playbooks docs are missing the inbound webhook schema")
+    code_blocks = section[1].split("```json", maxsplit=1)
+    if len(code_blocks) != 2:
+        raise ValueError("SOAR playbooks docs are missing the JSON payload example")
+    example_text = code_blocks[1].split("```", maxsplit=1)[0]
+    try:
+        example = json.loads(example_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"SOAR playbooks JSON payload example is invalid: {exc}") from exc
+    for dotted_path in WEBHOOK_REQUIRED_FIELDS:
+        get_nested_value(example, dotted_path)
+
+    return len(WEBHOOK_REQUIRED_FIELDS)
 
 
 def parse_xml(path: Path, expected_root: str) -> ET.Element:
@@ -197,6 +250,7 @@ def validate_lab_assets(root: Path = ROOT) -> dict[str, int]:
     workflow_nodes, workflow_branches = validate_shuffle_workflow(
         root / "configs" / "shuffle" / "soc_automated_response_workflow.json"
     )
+    webhook_fields = validate_webhook_contract(root)
 
     svg_dir = root / "assets" / "animations"
     for name in SVG_FILES:
@@ -208,6 +262,7 @@ def validate_lab_assets(root: Path = ROOT) -> dict[str, int]:
         "shuffle_nodes": workflow_nodes,
         "shuffle_branches": workflow_branches,
         "svgs": len(SVG_FILES),
+        "webhook_fields": webhook_fields,
     }
 
 
@@ -224,7 +279,8 @@ def main() -> int:
         f"{summary['integrations']} Wazuh integration(s), "
         f"{summary['shuffle_nodes']} Shuffle nodes with "
         f"{summary['shuffle_branches']} valid branches, "
-        f"{summary['svgs']} SVG files."
+        f"{summary['svgs']} SVG files, and "
+        f"{summary['webhook_fields']} Wazuh webhook contract fields."
     )
     return 0
 

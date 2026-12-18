@@ -30,7 +30,7 @@ When a qualifying rule triggers, Wazuh posts the following structured JSON to Sh
 
 ```json
 {
-  "timestamp": "2026-08-24T00:50:31.142+0000",
+  "timestamp": "2026-12-18T12:00:00.000+0000",
   "rule": {
     "level": 10,
     "description": "sshd: Maximum authentication attempts exceeded",
@@ -42,15 +42,22 @@ When a qualifying rule triggers, Wazuh posts the following structured JSON to Sh
   "agent": {
     "id": "002",
     "name": "agent-demo",
-    "ip": "100.64.0.11"
+    "ip": "192.0.2.11"
   },
   "data": {
-    "srcip": "192.0.2.10",
+    "srcip": "198.51.100.23",
     "dstuser": "user-demo",
     "protocol": "ssh"
   }
 }
 ```
+
+The offline contract check uses a separate synthetic fixture and verifies that
+the required `rule.id`, `agent.id`, and `data.srcip` fields exist in both the
+documented example and the workflow expressions. Its reserved documentation
+addresses are examples only. This check validates data shape and field
+mappings; a live Wazuh-to-Shuffle delivery still needs an authorized integration
+test.
 
 ---
 

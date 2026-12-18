@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-12-18T12:00:00.000+0000",
+  "rule": {
+    "level": 10,
+    "description": "Synthetic SSH authentication test alert",
+    "id": "100003",
+    "mitre": {
+      "id": ["T1110.001"]
+    }
+  },
+  "agent": {
+    "id": "001",
+    "name": "fixture-agent",
+    "ip": "192.0.2.11"
+  },
+  "data": {
+    "srcip": "198.51.100.23",
+    "dstuser": "fixture-user",
+    "protocol": "ssh"
+  }
+}

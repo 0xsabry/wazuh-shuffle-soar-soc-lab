@@ -11,6 +11,8 @@ from scripts.validate_lab_assets import (
     validate_local_rules,
     validate_ossec_config,
     validate_shuffle_workflow,
+    validate_webhook_contract,
+    get_nested_value,
 )
 
 
@@ -23,6 +25,14 @@ class LabAssetValidationTests(unittest.TestCase):
         self.assertEqual(summary["shuffle_nodes"], 6)
         self.assertEqual(summary["shuffle_branches"], 5)
         self.assertEqual(summary["svgs"], 4)
+        self.assertEqual(summary["webhook_fields"], 3)
+
+    def test_wazuh_webhook_contract_matches_fixture_workflow_and_docs(self):
+        self.assertEqual(validate_webhook_contract(), 3)
+
+    def test_missing_webhook_field_has_actionable_error(self):
+        with self.assertRaisesRegex(ValueError, "missing required field 'agent.id'"):
+            get_nested_value({"rule": {"id": "100003"}}, "agent.id")
 
     def test_duplicate_wazuh_rule_ids_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
