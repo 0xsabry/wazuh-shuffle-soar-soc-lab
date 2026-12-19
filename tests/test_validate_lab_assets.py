@@ -1,5 +1,6 @@
 import json
 import importlib.util
+import shutil
 from importlib.machinery import SourceFileLoader
 import tempfile
 import unittest
@@ -29,6 +30,46 @@ class LabAssetValidationTests(unittest.TestCase):
 
     def test_wazuh_webhook_contract_matches_fixture_workflow_and_docs(self):
         self.assertEqual(validate_webhook_contract(), 3)
+
+    def test_webhook_placeholders_in_description_do_not_satisfy_contract(self):
+        source_root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tests" / "fixtures").mkdir(parents=True)
+            (root / "configs" / "shuffle").mkdir(parents=True)
+            (root / "docs").mkdir()
+            shutil.copy2(
+                source_root / "tests" / "fixtures" / "wazuh_alert.json",
+                root / "tests" / "fixtures" / "wazuh_alert.json",
+            )
+            shutil.copy2(
+                source_root / "docs" / "SOAR_PLAYBOOKS.md",
+                root / "docs" / "SOAR_PLAYBOOKS.md",
+            )
+            workflow_path = (
+                root / "configs" / "shuffle" / "soc_automated_response_workflow.json"
+            )
+            workflow = json.loads((
+                source_root / "configs" / "shuffle" /
+                "soc_automated_response_workflow.json"
+            ).read_text(encoding="utf-8"))
+            for action in workflow["actions"]:
+                for parameter in action.get("parameters", []):
+                    value = parameter.get("value")
+                    if isinstance(value, str) and "$action_parse_alert." in value:
+                        parameter["value"] = "synthetic value without a mapping"
+            workflow["description"] = (
+                "Documentation-only placeholders: "
+                "$action_parse_alert.rule.id, $action_parse_alert.agent.id, "
+                "$action_parse_alert.data.srcip"
+            )
+            workflow_path.write_text(json.dumps(workflow), encoding="utf-8")
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "action parameters do not consume required alert field 'rule.id'",
+            ):
+                validate_webhook_contract(root)
 
     def test_missing_webhook_field_has_actionable_error(self):
         with self.assertRaisesRegex(ValueError, "missing required field 'agent.id'"):

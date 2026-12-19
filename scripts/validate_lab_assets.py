@@ -64,11 +64,20 @@ def validate_webhook_contract(root: Path = ROOT) -> int:
     for dotted_path in WEBHOOK_REQUIRED_FIELDS:
         get_nested_value(fixture, dotted_path)
 
-    workflow_text = json.dumps(workflow)
+    action_parameter_values = [
+        parameter.get("value")
+        for action in workflow.get("actions", [])
+        if isinstance(action, dict)
+        for parameter in action.get("parameters", [])
+        if isinstance(parameter, dict)
+        and isinstance(parameter.get("value"), str)
+    ]
     for dotted_path in WEBHOOK_REQUIRED_FIELDS:
-        if f"$action_parse_alert.{dotted_path}" not in workflow_text:
+        placeholder = f"$action_parse_alert.{dotted_path}"
+        if not any(placeholder in value for value in action_parameter_values):
             raise ValueError(
-                f"Shuffle workflow does not consume required alert field {dotted_path!r}"
+                f"Shuffle workflow action parameters do not consume required "
+                f"alert field {dotted_path!r}"
             )
 
     marker = "## 2. Inbound Webhook Payload Schema"
